@@ -1,0 +1,17 @@
+{
+  "name": "agentpay-base-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Custom Base MCP plugin demo that lets an AI agent buy API credits with Base USDC via send_calls.",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "demo": "node src/demo.mjs",
+    "prepare": "node src/cli.mjs prepare",
+    "state": "node src/cli.mjs state",
+    "test": "node src/test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
