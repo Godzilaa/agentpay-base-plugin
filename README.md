@@ -1,63 +1,102 @@
-# AgentPay Base MCP Plugin Demo
+# AgentPay Universal x402 Wrapper
 
-AgentPay is a custom Base MCP plugin demo for the X challenge: an AI agent buys API credits or a paid digital good with Base USDC, using unsigned calldata from a plugin API and executing through Base MCP `send_calls`.
+AgentPay turns non-x402 APIs into paid x402 agent jobs. The first real adapter wraps OpenAI image generation: an AI agent pays the AgentPay endpoint with Base USDC through Base MCP x402 tools, then AgentPay calls OpenAI and returns the image.
 
 The repo contains:
 
-- `plugins/agentpay.md` - the custom plugin spec for Base MCP.
-- `src/server.mjs` - local GET-only tx-builder API.
-- `src/calldata.mjs` - Base USDC transfer calldata builder.
-- `src/demo.mjs` - terminal demo script for recording.
+- `plugins/agentpay.md` - the Base MCP plugin instructions for the x402 broker flow.
+- `src/broker-server.mjs` - Express server with quote, job, and x402 execution routes.
+- `src/providers/openai-image.mjs` - provider adapter for OpenAI image generation.
+- `src/job-store.mjs` - durable job receipts, idempotency, retry/refund state.
+- `src/broker-demo.mjs` - terminal demo script for recording.
 - `docs/video-script.md` - a 3-minute video outline.
 
 ## Quick Start
 
 ```bash
+cp .env.example .env
 npm test
-npm run demo
+npm run demo:broker
 npm start
 ```
 
-The API starts on `http://localhost:8787`.
+The API starts on `http://127.0.0.1:8787`.
 
-## Demo Endpoints
+Without `MERCHANT_ADDRESS` and `OPENAI_API_KEY`, the server runs in local demo mode and produces a mock image receipt. With both configured, it runs as a real x402-protected OpenAI image wrapper.
 
-```http
-GET /health
-GET /v1/catalog
-GET /v1/state/<address>
-GET /v1/prepare/purchase?from=<address>&sku=image-credits-10&quantity=1
-GET /v1/redeem?requestId=<requestId>&sku=image-credits-10
-```
+## Real Mode
 
-## Example Prepare Response
+Set:
 
 ```bash
-npm run prepare -- --from=0x2222222222222222222222222222222222222222 --sku=image-credits-10 --quantity=1
+MERCHANT_ADDRESS=0xYourBaseReceivingWallet
+OPENAI_API_KEY=sk-your-key
+PUBLIC_BASE_URL=https://your-public-domain.example
+X402_NETWORK=eip155:8453
 ```
 
-The response includes:
+Then start:
+
+```bash
+npm start
+```
+
+Base MCP can then pay:
 
 ```json
 {
-  "transactions": [
-    {
-      "step": "pay_usdc",
-      "to": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
-      "value": "0x0",
-      "data": "0xa9059cbb...",
-      "chainId": 8453
-    }
-  ],
-  "sendCalls": {
-    "chain": "base",
-    "calls": [
-      {
-        "to": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
-        "value": "0x0",
-        "data": "0xa9059cbb..."
-      }
-    ]
+  "url": "https://your-public-domain.example/x402/jobs/job_abc/execute",
+  "method": "POST",
+  "maxPayment": "0.05",
+  "body": {
+    "jobId": "job_abc"
+  }
+}
+```
+
+## Broker Endpoints
+
+```http
+GET  /health
+GET  /catalog
+GET  /jobs
+GET  /jobs/<jobId>
+POST /quote/openai/image
+POST /x402/jobs/<jobId>/execute
+```
+
+## Reliable Workflow
+
+AgentPay is a broker, not a blind proxy:
+
+```text
+quote -> pay -> execute -> deliver/retry/refund
+```
+
+Example quote:
+
+```bash
+curl -sS http://127.0.0.1:8787/quote/openai/image \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: demo-1' \
+  -d '{"prompt":"A Base-blue robot buying image generation with USDC"}'
+```
+
+Response:
+
+```json
+{
+  "ok": true,
+  "job": {
+    "id": "job_abc",
+    "status": "awaiting_payment",
+    "priceUsdc": "0.05"
+  },
+  "x402": {
+    "url": "http://127.0.0.1:8787/x402/jobs/job_abc/execute",
+    "method": "POST",
+    "maxPayment": "0.05",
+    "body": { "jobId": "job_abc" }
   }
 }
 ```
@@ -71,17 +110,18 @@ The strongest demo line is:
 Record:
 
 1. The plugin spec in `plugins/agentpay.md`.
-2. `npm run demo`.
+2. `npm run demo:broker`.
 3. The local API running with `npm start`.
-4. A prepare request returning Base USDC calldata.
-5. The `send_calls` payload that Base MCP would ask the user to approve.
+4. A quote request returning a payable x402 job.
+5. The `initiate_x402_request` payload that Base MCP asks the user to approve.
+6. The job receipt after the image is delivered.
 
 ## Production Notes
 
 This is intentionally small for a challenge video. A production AgentPay should:
 
-- Verify the confirmed Base transaction before unlocking paid content.
-- Use a real merchant wallet instead of the demo address.
-- Add product inventory and order IDs.
-- Add webhook or polling for `get_request_status`.
-- Consider spend permissions for recurring agent subscriptions.
+- Use a public HTTPS URL. Base MCP x402 calls must reach the endpoint.
+- Keep `MOCK_PROVIDERS=false`.
+- Configure real `MERCHANT_ADDRESS` and `OPENAI_API_KEY`.
+- Add automated refund settlement or onchain credit balances.
+- Add per-provider rate limits, allowlisted target domains, and response-size caps.

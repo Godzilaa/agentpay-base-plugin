@@ -1,8 +1,8 @@
-# AgentPay 3-Minute Video Script
+# AgentPay Universal x402 Wrapper - 3-Minute Video Script
 
 ## 0:00-0:20 - Hook
 
-"AI agents can already call tools. But if the next tool costs money, the workflow usually breaks. AgentPay is a custom Base MCP plugin that lets an agent buy API credits with a Base wallet."
+"Most APIs do not support x402 yet. AgentPay wraps normal APIs as paid x402 jobs, so an AI agent can buy the tool it needs with Base USDC."
 
 Show the repo and plugin file.
 
@@ -13,23 +13,24 @@ Open `plugins/agentpay.md`.
 Point out:
 
 - Onboarding gate: `get_wallets` first.
-- Read endpoint: product catalog and merchant details.
-- Prepare endpoint: returns unsigned calldata.
-- Mapping: returned transactions become Base MCP `send_calls`.
+- Catalog endpoint: lists paid adapters.
+- Quote endpoint: creates a payable job.
+- x402 mapping: quote becomes Base MCP `initiate_x402_request`.
+- Receipt endpoint: job status, result, retry, or refund state.
 
 ## 0:50-1:30 - Demo Request
 
 Run:
 
 ```bash
-npm run demo
+npm run demo:broker
 ```
 
 Narrate:
 
-"The user asks the agent to buy image generation credits. The agent detects the wallet, reads the catalog, prepares the purchase, and gets a Base USDC transfer call."
+"The user asks the agent to generate an image. AgentPay quotes an OpenAI image job at 0.05 USDC and returns the exact x402 request Base MCP should initiate."
 
-## 1:30-2:10 - API Server
+## 1:30-2:10 - API Server And Quote
 
 Run:
 
@@ -37,30 +38,33 @@ Run:
 npm start
 ```
 
-Open:
+Create a quote:
 
-```text
-http://localhost:8787/v1/prepare/purchase?from=0x2222222222222222222222222222222222222222&sku=image-credits-10&quantity=1
+```bash
+curl -sS http://127.0.0.1:8787/quote/openai/image \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: video-demo' \
+  -d '{"prompt":"A Base-blue robot buying image generation with USDC"}'
 ```
 
-Show the JSON response with `transactions[0].to`, `value`, `data`, and `chainId`.
+Show the JSON response with `job.id`, `priceUsdc`, `x402.url`, `x402.maxPayment`, and `x402.body`.
 
-## 2:10-2:40 - Base MCP Execution
+## 2:10-2:40 - Base MCP x402 Execution
 
-Show the `sendCalls` object.
+Show the `initiate_x402_request` object.
 
 Narration:
 
-"The plugin never signs. It only prepares calldata. Base MCP owns the approval step: one user approval, one atomic batch, then the agent checks request status."
+"The wrapper does not ask the model to manage private keys. Base MCP handles the x402 payment approval, then replays the request after the user signs."
 
 ## 2:40-3:00 - Close
 
-Open:
+Poll the job:
 
 ```text
-http://localhost:8787/v1/redeem?requestId=demo-request-id&sku=image-credits-10
+http://127.0.0.1:8787/jobs/<jobId>
 ```
 
 Narration:
 
-"After confirmation, the paid API unlocks. This is the basic primitive for agent commerce on Base: discover a paid tool, prepare calldata, approve with Base MCP, and continue the workflow."
+"If OpenAI succeeds, the job contains the generated image. If OpenAI fails after payment, the job is marked retryable or refundable. The product is not just a proxy; it is a reliable paid job broker for APIs that do not support x402 yet."

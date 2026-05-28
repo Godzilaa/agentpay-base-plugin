@@ -3,15 +3,34 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Custom Base MCP plugin demo that lets an AI agent buy API credits with Base USDC via send_calls.",
+  "description": "Universal x402 wrapper that lets agents pay with Base USDC for non-x402 APIs like OpenAI image generation.",
   "scripts": {
     "start": "node src/server.mjs",
     "demo": "node src/demo.mjs",
+    "demo:broker": "node src/broker-demo.mjs",
     "prepare": "node src/cli.mjs prepare",
     "state": "node src/cli.mjs state",
     "test": "node src/test.mjs"
   },
   "engines": {
     "node": ">=22"
+  },
+  "dependencies": {
+    "@x402/core": "^2.13.0",
+    "@x402/evm": "^2.13.0",
+    "@x402/express": "^2.13.0",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "openai": "^6.39.1",
+    "zod": "^4.4.3"
+  },
+  "dependencies": {
+    "@x402/core": "^0.8.2",
+    "@x402/evm": "^0.8.2",
+    "@x402/express": "^0.8.2",
+    "dotenv": "^17.2.3",
+    "express": "^5.2.1",
+    "openai": "^6.10.0",
+    "zod": "^4.1.13"
   }
 }
